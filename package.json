@@ -1,0 +1,24 @@
+{
+  "name": "temporal-gemini-angle-transform",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "worker": "tsx src/worker.ts",
+    "run": "tsx src/runWorkflow.ts"
+  },
+  "dependencies": {
+    "@google/genai": "^1.24.0",
+    "@temporalio/activity": "^1.12.2",
+    "@temporalio/client": "^1.12.2",
+    "@temporalio/worker": "^1.12.2",
+    "@temporalio/workflow": "^1.12.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}

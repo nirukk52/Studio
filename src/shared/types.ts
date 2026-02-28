@@ -23,12 +23,66 @@ export interface GenerateAngleImageResult {
 
 /**
  * Why this exists:
- * It captures all parallel view outputs from the same workflow execution so
- * callers can consume angle variants and the bottom-focused apparel frame together.
+ * It provides a stable key for each showcase frame so workflows can map
+ * generated images to the right camera-move video shot deterministically.
  */
-export interface GenerateDualAngleImageResult {
-  fourOClock: GenerateAngleImageResult;
-  eightOClock: GenerateAngleImageResult;
-  bottomFocus: GenerateAngleImageResult;
-  sideView: GenerateAngleImageResult;
+export type ShowcaseImageKey =
+  | "front"
+  | "fourOClock"
+  | "eightOClock"
+  | "bottomFocus"
+  | "sideView";
+
+/**
+ * Why this exists:
+ * It standardizes one image entry in the first workflow output so downstream
+ * workflows consume a single list shape rather than multiple ad-hoc fields.
+ */
+export interface ShowcaseImageResult {
+  key: ShowcaseImageKey;
+  imagePath: string;
+}
+
+/**
+ * Why this exists:
+ * It captures the first workflow output as the exact five images needed by
+ * the video workflow, including the original front image.
+ */
+export interface GenerateShowcaseImagesResult {
+  input: GenerateAngleImageInput;
+  images: ShowcaseImageResult[];
+}
+
+/**
+ * Why this exists:
+ * It standardizes one rendered camera-move video entry so callers can map
+ * output files to specific showcase shot styles.
+ */
+export interface ShowcaseVideoResult {
+  shotName: string;
+  sourceImagePath: string;
+  outputVideoPath: string;
+}
+
+/**
+ * Why this exists:
+ * It captures the full result from the apparel video showcase workflow,
+ * including the original image-generation input for downstream chaining.
+ */
+export interface ShowcaseVideosResult {
+  input: GenerateAngleImageInput;
+  videos: ShowcaseVideoResult[];
+}
+
+/**
+ * Why this exists:
+ * It defines one reusable activity payload so every video shot is rendered by
+ * the same activity implementation without code duplication.
+ */
+export interface RenderShowcaseVideoInput {
+  shotName: string;
+  sourceImagePath: string;
+  outputFileName: string;
+  prompt: string;
+  outputDir: string;
 }

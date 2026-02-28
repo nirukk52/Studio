@@ -7,7 +7,8 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "worker": "tsx src/worker.ts",
-    "run": "tsx src/runWorkflow.ts"
+    "run": "tsx src/runWorkflow.ts",
+    "run:videos": "tsx src/runVideoShowcaseWorkflow.ts"
   },
   "dependencies": {
     "@google/genai": "^1.24.0",

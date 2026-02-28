@@ -13,7 +13,7 @@ const __dirname = path.dirname(__filename);
  */
 async function runWorker(): Promise<void> {
   const worker = await Worker.create({
-    workflowsPath: path.join(__dirname, "workflows", "imageAngleWorkflow.ts"),
+    workflowsPath: path.join(__dirname, "workflows", "index.ts"),
     activities,
     taskQueue: "image-angle-task-queue"
   });

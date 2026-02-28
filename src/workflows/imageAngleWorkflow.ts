@@ -2,7 +2,7 @@ import { proxyActivities } from "@temporalio/workflow";
 import type {
   GenerateAngleImageInput,
   GenerateAngleImageResult,
-  GenerateDualAngleImageResult
+  GenerateShowcaseImagesResult
 } from "../shared/types.js";
 
 const {
@@ -59,7 +59,7 @@ const {
  */
 export async function imageAngleWorkflow(
   input: GenerateAngleImageInput
-): Promise<GenerateDualAngleImageResult> {
+): Promise<GenerateShowcaseImagesResult> {
   const [fourOClock, eightOClock, bottomFocus, sideView] = await Promise.all([
     generateFourOClockImage({
       ...input,
@@ -80,9 +80,13 @@ export async function imageAngleWorkflow(
   ]);
 
   return {
-    fourOClock,
-    eightOClock,
-    bottomFocus,
-    sideView
+    input,
+    images: [
+      { key: "front", imagePath: input.inputImagePath },
+      { key: "fourOClock", imagePath: fourOClock.outputImagePath },
+      { key: "eightOClock", imagePath: eightOClock.outputImagePath },
+      { key: "bottomFocus", imagePath: bottomFocus.outputImagePath },
+      { key: "sideView", imagePath: sideView.outputImagePath }
+    ]
   };
 }

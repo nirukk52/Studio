@@ -10,6 +10,8 @@ import type {
 
 const DEFAULT_MODEL = "gemini-3-pro-image-preview";
 const execFileAsync = promisify(execFile);
+const BASE_CAMERA_SPEC_PROMPT =
+  "Shot on a full-frame Canon R5 camera at f/8, sharp focus on the textured apparel with a moderate depth of field to keep the background woodwork details visible, soft 45-degree directional lighting with a subtle rim light.";
 
 /**
  * Why this exists:
@@ -104,7 +106,8 @@ export async function generateAngleImage(
       }
     });
   }
-  contents.push({ text: prompt });
+  const promptWithCameraSpecs = `${BASE_CAMERA_SPEC_PROMPT} ${prompt}`;
+  contents.push({ text: promptWithCameraSpecs });
 
   const response = await ai.models.generateContent({
     model,
@@ -141,6 +144,6 @@ export async function generateAngleImage(
   return {
     outputImagePath,
     model,
-    promptUsed: prompt
+    promptUsed: promptWithCameraSpecs
   };
 }

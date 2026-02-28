@@ -23,10 +23,12 @@ export interface GenerateAngleImageResult {
 
 /**
  * Why this exists:
- * It captures both parallel angle outputs from the same workflow execution so
- * callers can consume 4 o'clock and 8 o'clock images together.
+ * It captures all parallel view outputs from the same workflow execution so
+ * callers can consume angle variants and the bottom-focused apparel frame together.
  */
 export interface GenerateDualAngleImageResult {
   fourOClock: GenerateAngleImageResult;
   eightOClock: GenerateAngleImageResult;
+  bottomFocus: GenerateAngleImageResult;
+  sideView: GenerateAngleImageResult;
 }

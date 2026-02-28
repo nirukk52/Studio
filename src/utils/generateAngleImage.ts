@@ -13,6 +13,33 @@ const execFileAsync = promisify(execFile);
 
 /**
  * Why this exists:
+ * It allows activities to attach optional reference images that steer output
+ * framing/angle while reusing the same shared generation utility.
+ */
+export interface GenerateAngleImageOptions {
+  referenceImagePaths?: string[];
+}
+
+/**
+ * Why this exists:
+ * It maps common file extensions to image MIME types for Gemini inline uploads.
+ */
+function getMimeTypeForImagePath(imagePath: string): string {
+  const extension = path.extname(imagePath).toLowerCase();
+  if (extension === ".png") {
+    return "image/png";
+  }
+  if (extension === ".jpg" || extension === ".jpeg") {
+    return "image/jpeg";
+  }
+  if (extension === ".webp") {
+    return "image/webp";
+  }
+  return "image/png";
+}
+
+/**
+ * Why this exists:
  * It enforces an exact 9:16 image aspect ratio so user-facing output stays
  * compliant even when the model returns a near-9:16 size.
  */
@@ -47,7 +74,8 @@ img.save(p)
 export async function generateAngleImage(
   input: GenerateAngleImageInput,
   prompt: string,
-  defaultOutputFileName: string
+  defaultOutputFileName: string,
+  options?: GenerateAngleImageOptions
 ): Promise<GenerateAngleImageResult> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -61,12 +89,26 @@ export async function generateAngleImage(
   const ai = new GoogleGenAI({ apiKey });
 
   const imageBuffer = await readFile(inputImagePath);
+  const contents: Array<
+    { inlineData: { mimeType: string; data: string } } | { text: string }
+  > = [{ inlineData: { mimeType: "image/png", data: imageBuffer.toString("base64") } }];
+
+  const referenceImagePaths = options?.referenceImagePaths ?? [];
+  for (const referenceImagePath of referenceImagePaths) {
+    const resolvedReferenceImagePath = path.resolve(referenceImagePath);
+    const referenceBuffer = await readFile(resolvedReferenceImagePath);
+    contents.push({
+      inlineData: {
+        mimeType: getMimeTypeForImagePath(resolvedReferenceImagePath),
+        data: referenceBuffer.toString("base64")
+      }
+    });
+  }
+  contents.push({ text: prompt });
+
   const response = await ai.models.generateContent({
     model,
-    contents: [
-      { inlineData: { mimeType: "image/png", data: imageBuffer.toString("base64") } },
-      { text: prompt }
-    ],
+    contents,
     config: {
       responseModalities: ["TEXT", "IMAGE"],
       imageConfig: {

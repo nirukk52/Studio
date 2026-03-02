@@ -1,0 +1,95 @@
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fal } from "@fal-ai/client";
+import type { GenerateVideoRequest, VideoGenerationProvider } from "./videoGenerationProvider.js";
+
+interface FalSubscribeResponse {
+  data?: {
+    video?: {
+      url?: string;
+    };
+  };
+}
+
+/**
+ * Why this exists:
+ * It maps local image extensions to MIME types for Fal data URI uploads.
+ */
+function getMimeTypeForImagePath(imagePath: string): string {
+  const extension = path.extname(imagePath).toLowerCase();
+  if (extension === ".png") {
+    return "image/png";
+  }
+  if (extension === ".jpg" || extension === ".jpeg") {
+    return "image/jpeg";
+  }
+  if (extension === ".webp") {
+    return "image/webp";
+  }
+  return "image/png";
+}
+
+/**
+ * Why this exists:
+ * It maps local output dimensions to Fal Veo aspect ratio input.
+ */
+function getAspectRatioForSize(size: GenerateVideoRequest["size"]): "16:9" | "9:16" {
+  if (size === "1280x720" || size === "1792x1024") {
+    return "16:9";
+  }
+  return "9:16";
+}
+
+/**
+ * Why this exists:
+ * It downloads generated Fal video bytes and saves the local mp4 output.
+ */
+async function downloadVideoFromUrl(videoUrl: string, outputPath: string): Promise<void> {
+  const response = await fetch(videoUrl);
+  if (!response.ok) {
+    throw new Error(`Failed to download Fal generated video: ${response.status} ${response.statusText}`);
+  }
+  const arrayBuffer = await response.arrayBuffer();
+  await writeFile(outputPath, Buffer.from(arrayBuffer));
+}
+
+/**
+ * Why this exists:
+ * It implements Fal-based Veo image-to-video generation behind the shared
+ * provider interface used by the rendering activity.
+ */
+export class FalVideoProvider implements VideoGenerationProvider {
+  constructor(
+    private readonly apiKey: string,
+    private readonly model: string
+  ) {
+    fal.config({ credentials: apiKey });
+  }
+
+  /**
+   * Why this exists:
+   * It runs one Fal Veo generation from one reference image and writes output.
+   */
+  async generateVideo(request: GenerateVideoRequest): Promise<void> {
+    const sourceImagePath = path.resolve(request.sourceImagePath);
+    const imageBytes = await readFile(sourceImagePath);
+    const imageDataUri = `data:${getMimeTypeForImagePath(sourceImagePath)};base64,${imageBytes.toString("base64")}`;
+    const result = (await fal.subscribe(this.model, {
+      input: {
+        prompt: request.prompt,
+        image_url: imageDataUri,
+        aspect_ratio: getAspectRatioForSize(request.size),
+        duration: `${request.seconds}s`,
+        generate_audio: false,
+        resolution: "720p"
+      },
+      logs: true
+    })) as FalSubscribeResponse;
+
+    const videoUrl = result.data?.video?.url;
+    if (!videoUrl) {
+      throw new Error("Fal response missing generated video URL.");
+    }
+    await downloadVideoFromUrl(videoUrl, request.outputVideoPath);
+  }
+}

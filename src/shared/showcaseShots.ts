@@ -67,7 +67,7 @@ const SHOT_TEMPLATES: ShowcaseShotTemplate[] = [
     outputFileName: "shot-05-top-shoulder-roll-side.mp4",
     prompt: [
       "A high-production-quality top-shoulder dolly arc with slight above-shoulder perspective.",
-      "Camera starts at the front of the apparel and performs a controlled 180-degree move toward the side, never showing the backside.",
+      "Camera starts at the front of the apparel and performs a controlled 180-degree move toward the side, NEVER SHOW THE BACKSIDE.",
       "Camera maintains high-end cinematic smoothness with natural perspective continuity.",
       "Apparel, draping, and all scene objects stay perfectly static while only camera rotates."
     ].join(" ")

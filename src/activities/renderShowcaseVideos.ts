@@ -1,14 +1,19 @@
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir } from "node:fs/promises";
 import path from "node:path";
-import { GoogleGenAI } from "@google/genai";
 import type {
   RenderShowcaseVideoInput,
   ShowcaseVideoResult
 } from "../shared/types.js";
+import { FalVideoProvider } from "./falVideoProvider.js";
+import { OpenAiSoraVideoProvider } from "./openAiSoraVideoProvider.js";
+import type { VideoGenerationProvider } from "./videoGenerationProvider.js";
+import { VeoVideoProvider } from "./veoVideoProvider.js";
 
+const DEFAULT_SORA_MODEL = "sora-2";
+const DEFAULT_SORA_SIZE = "720x1280";
 const DEFAULT_VEO_MODEL = "veo-3.1-generate-preview";
-const POLL_INTERVAL_MS = 10000;
-const MAX_POLL_ATTEMPTS = 120;
+const DEFAULT_FAL_MODEL = "fal-ai/veo3/fast/image-to-video";
+const DEFAULT_VIDEO_PROVIDER = "fal";
 const COMMON_GUARDRAILS = [
   "Strict guardrails:",
   "Only camera moves; mannequin, outfit, draping, folds, embroidery, jewelry, turban, stand, and background remain unchanged.",
@@ -32,111 +37,30 @@ async function assertFileExists(filePath: string): Promise<void> {
 
 /**
  * Why this exists:
- * It maps image file extensions to MIME types for Veo image-conditioned requests.
- */
-function getMimeTypeForImagePath(imagePath: string): string {
-  const extension = path.extname(imagePath).toLowerCase();
-  if (extension === ".png") {
-    return "image/png";
-  }
-  if (extension === ".jpg" || extension === ".jpeg") {
-    return "image/jpeg";
-  }
-  if (extension === ".webp") {
-    return "image/webp";
-  }
-  return "image/png";
-}
-
-/**
- * Why this exists:
- * It downloads a generated video from URI using API key auth fallback.
- */
-async function downloadVideoFromUri(videoUri: string, apiKey: string, outputPath: string): Promise<void> {
-  const url = new URL(videoUri);
-  if (!url.searchParams.has("key")) {
-    url.searchParams.set("key", apiKey);
-  }
-  const response = await fetch(url.toString());
-  if (!response.ok) {
-    throw new Error(`Failed to download generated video: ${response.status} ${response.statusText}`);
-  }
-  const arrayBuffer = await response.arrayBuffer();
-  await writeFile(outputPath, Buffer.from(arrayBuffer));
-}
-
-/**
- * Why this exists:
- * It polls Veo long-running generation until completion or timeout.
- */
-async function waitForVideoOperation(
-  ai: GoogleGenAI,
-  initialOperation: Awaited<ReturnType<GoogleGenAI["models"]["generateVideos"]>>
-): Promise<Awaited<ReturnType<GoogleGenAI["operations"]["getVideosOperation"]>>> {
-  let operation = initialOperation;
-  for (let attempt = 0; attempt < MAX_POLL_ATTEMPTS; attempt++) {
-    if (operation.done) {
-      return operation;
-    }
-    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-    operation = await ai.operations.getVideosOperation({ operation });
-  }
-  throw new Error("Timed out waiting for Veo video generation operation.");
-}
-
-/**
- * Why this exists:
- * It renders one Veo 3 video from an input frame with strict camera-only
- * motion guardrails and writes a local mp4 file.
+ * It renders one Sora 2 video from an input frame with strict camera-only
+ * motion guardrails and writes a local mp4 file through a provider interface.
  */
 async function renderSingleShot(
-  ai: GoogleGenAI,
+  provider: VideoGenerationProvider,
   input: RenderShowcaseVideoInput,
-  model: string,
-  apiKey: string
+  size: "720x1280" | "1280x720" | "1024x1792" | "1792x1024"
 ): Promise<ShowcaseVideoResult> {
   const sourceImagePath = path.resolve(input.sourceImagePath);
   const outputDir = path.resolve(input.outputDir);
   await mkdir(outputDir, { recursive: true });
   const outputVideoPath = path.join(outputDir, input.outputFileName);
-  const imageBytes = await readFile(sourceImagePath);
   await assertFileExists(sourceImagePath);
-
-  const operation = await ai.models.generateVideos({
-    model,
+  await provider.generateVideo({
     prompt: [
       input.prompt,
       "Render a silent clip with no soundtrack, narration, ambient audio, or sound effects.",
       COMMON_GUARDRAILS
     ].join(" "),
-    image: {
-      imageBytes: imageBytes.toString("base64"),
-      mimeType: getMimeTypeForImagePath(sourceImagePath)
-    },
-    config: {
-      aspectRatio: "9:16",
-      durationSeconds: 4,
-      numberOfVideos: 1
-    }
+    sourceImagePath,
+    outputVideoPath,
+    seconds: "4",
+    size
   });
-
-  const completedOperation = await waitForVideoOperation(ai, operation);
-  if (completedOperation.error) {
-    throw new Error(`Veo operation failed: ${JSON.stringify(completedOperation.error)}`);
-  }
-
-  const generatedVideo = completedOperation.response?.generatedVideos?.[0]?.video;
-  if (!generatedVideo) {
-    throw new Error("Veo response missing generated video.");
-  }
-
-  if (generatedVideo.videoBytes) {
-    await writeFile(outputVideoPath, Buffer.from(generatedVideo.videoBytes, "base64"));
-  } else if (generatedVideo.uri) {
-    await downloadVideoFromUri(generatedVideo.uri, apiKey, outputVideoPath);
-  } else {
-    throw new Error("Generated video has neither bytes nor URI.");
-  }
 
   return {
     shotName: input.shotName,
@@ -153,11 +77,33 @@ async function renderSingleShot(
 export async function renderShowcaseVideo(
   input: RenderShowcaseVideoInput
 ): Promise<ShowcaseVideoResult> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error("Missing GEMINI_API_KEY environment variable.");
+  const providerName = (process.env.VIDEO_PROVIDER ?? DEFAULT_VIDEO_PROVIDER).toLowerCase();
+  const soraModel = process.env.SORA_MODEL ?? DEFAULT_SORA_MODEL;
+  const sizeCandidate = process.env.SORA_SIZE ?? DEFAULT_SORA_SIZE;
+  const size = ["720x1280", "1280x720", "1024x1792", "1792x1024"].includes(sizeCandidate)
+    ? (sizeCandidate as "720x1280" | "1280x720" | "1024x1792" | "1792x1024")
+    : DEFAULT_SORA_SIZE;
+  let provider: VideoGenerationProvider;
+  if (providerName === "fal") {
+    const apiKey = process.env.FAL_KEY;
+    if (!apiKey) {
+      throw new Error("Missing FAL_KEY environment variable for VIDEO_PROVIDER=fal.");
+    }
+    provider = new FalVideoProvider(apiKey, process.env.FAL_MODEL ?? DEFAULT_FAL_MODEL);
+  } else if (providerName === "veo") {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      throw new Error("Missing GEMINI_API_KEY environment variable for VIDEO_PROVIDER=veo.");
+    }
+    provider = new VeoVideoProvider(apiKey, process.env.VEO_MODEL ?? DEFAULT_VEO_MODEL);
+  } else if (providerName === "sora") {
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) {
+      throw new Error("Missing OPENAI_API_KEY environment variable for VIDEO_PROVIDER=sora.");
+    }
+    provider = new OpenAiSoraVideoProvider(apiKey, soraModel);
+  } else {
+    throw new Error(`Unsupported VIDEO_PROVIDER: ${providerName}. Use "fal", "sora", or "veo".`);
   }
-  const model = process.env.VEO_MODEL ?? DEFAULT_VEO_MODEL;
-  const ai = new GoogleGenAI({ apiKey });
-  return renderSingleShot(ai, input, model, apiKey);
+  return renderSingleShot(provider, input, size);
 }

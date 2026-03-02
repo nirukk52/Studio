@@ -12,10 +12,10 @@ const execFileAsync = promisify(execFile);
 const SIDE_VIEW_PROMPT = [
   "Create a strict 9:16 photoreal side-view output from the provided apparel reference image.",
   "Use the attached angle reference image only for camera/framing guidance.",
-  "Produce a clear side profile apparel view suitable for a 180-degree roll sequence.",
-  "Emphasize the top shoulder roll and upper garment contour while preserving full apparel identity.",
-  "Camera should be slightly above shoulder height and looking a little downward, matching the reference style.",
-  "Use a tighter zoomed framing around shoulder/chest details; avoid full-length composition.",
+  "Produce a clear side-profile apparel view with framing from shoulder to waist only.",
+  "Primary composition rule: include shoulder, chest, torso, and waist region in one clean frame; do not crop at chest level.",
+  "Camera viewpoint must be angled from above (about 15 to 25 degrees downward), preserving a premium top-angle perspective.",
+  "Keep the mannequin neck top visible but avoid excessive head/empty top space; visual priority is shoulder-to-waist garment detailing.",
   "Identity lock: keep exactly the same mannequin stand, outfit, jewelry, turban, embroidery, colors, and lighting.",
   "Background lock: keep the same carved wooden door/panels and the same floor design/material.",
   "You may use content-aware fill only where side reframing reveals missing store regions, keeping the same shop style.",
@@ -61,7 +61,7 @@ out.save(p)
 /**
  * Why this exists:
  * It generates a side-view apparel frame guided by a user-provided angle
- * reference so it can be used in a 180-degree roll sequence.
+ * reference so it can be used in premium top-shoulder showcase sequences.
  */
 export async function generateSideViewImage(
   input: GenerateAngleImageInput
@@ -70,7 +70,7 @@ export async function generateSideViewImage(
     process.env.SIDE_VIEW_REFERENCE_IMAGE_PATH ??
       "./Screenshot 2026-02-27 at 10.31.06\u202fPM.png"
   );
-  const result = await generateAngleImage(input, SIDE_VIEW_PROMPT, "side-view-roll.png", {
+  const result = await generateAngleImage(input, SIDE_VIEW_PROMPT, "side-view-top-shoulder.png", {
     referenceImagePaths: [referenceImagePath]
   });
   await enforceSideViewZoom(result.outputImagePath);

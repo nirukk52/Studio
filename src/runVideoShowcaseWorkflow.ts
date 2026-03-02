@@ -1,12 +1,13 @@
 import { Client, Connection } from "@temporalio/client";
 import path from "node:path";
 import { imageAngleWorkflow } from "./workflows/imageAngleWorkflow.js";
+import { showcaseEndFrameWorkflow } from "./workflows/showcaseEndFrameWorkflow.js";
 import { videoShowcaseWorkflow } from "./workflows/videoShowcaseWorkflow.js";
 
 /**
  * Why this exists:
- * It runs image generation first, then feeds that output into videoShowcaseWorkflow
- * to produce five camera-move apparel videos in one user-facing command.
+ * It runs image generation, end-frame generation, and final video rendering in
+ * sequence to produce five premium showcase videos in one user-facing command.
  */
 async function runVideoShowcaseWorkflow(): Promise<void> {
   const connection = await Connection.connect({
@@ -32,10 +33,27 @@ async function runVideoShowcaseWorkflow(): Promise<void> {
     ]
   });
 
+  const endFrameResult = await client.workflow.execute(showcaseEndFrameWorkflow, {
+    taskQueue: "image-angle-task-queue",
+    workflowId: `showcase-end-frames-${Date.now()}`,
+    args: [imageResult]
+  });
+
   const videoResult = await client.workflow.execute(videoShowcaseWorkflow, {
     taskQueue: "image-angle-task-queue",
     workflowId: `video-showcase-${Date.now()}`,
-    args: [imageResult]
+    args: [
+      {
+        images: imageResult,
+        endFrames: endFrameResult,
+        promptConfig: {
+          shopAdditionalContext: process.env.SHOP_ADDITIONAL_CONTEXT,
+          baseRoomContext: process.env.VIDEO_BASE_ROOM_CONTEXT,
+          enableApparelContext: (process.env.VIDEO_ENABLE_APPAREL_CONTEXT ?? "true") !== "false",
+          apparelContext: process.env.VIDEO_APPAREL_CONTEXT
+        }
+      }
+    ]
   });
 
   console.log("Generated showcase videos:");

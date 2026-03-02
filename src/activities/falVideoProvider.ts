@@ -55,6 +55,16 @@ async function downloadVideoFromUrl(videoUrl: string, outputPath: string): Promi
 
 /**
  * Why this exists:
+ * It converts a local image into a Fal-compatible base64 data URI.
+ */
+async function buildImageDataUri(imagePath: string): Promise<string> {
+  const resolvedPath = path.resolve(imagePath);
+  const imageBytes = await readFile(resolvedPath);
+  return `data:${getMimeTypeForImagePath(resolvedPath)};base64,${imageBytes.toString("base64")}`;
+}
+
+/**
+ * Why this exists:
  * It implements Fal-based Veo image-to-video generation behind the shared
  * provider interface used by the rendering activity.
  */
@@ -71,18 +81,30 @@ export class FalVideoProvider implements VideoGenerationProvider {
    * It runs one Fal Veo generation from one reference image and writes output.
    */
   async generateVideo(request: GenerateVideoRequest): Promise<void> {
-    const sourceImagePath = path.resolve(request.sourceImagePath);
-    const imageBytes = await readFile(sourceImagePath);
-    const imageDataUri = `data:${getMimeTypeForImagePath(sourceImagePath)};base64,${imageBytes.toString("base64")}`;
+    const firstFrameDataUri = await buildImageDataUri(request.sourceImagePath);
+    const lastFrameDataUri = request.endFrameImagePath
+      ? await buildImageDataUri(request.endFrameImagePath)
+      : firstFrameDataUri;
+    const usesFirstLastEndpoint = this.model.includes("first-last-frame-to-video");
     const result = (await fal.subscribe(this.model, {
-      input: {
-        prompt: request.prompt,
-        image_url: imageDataUri,
-        aspect_ratio: getAspectRatioForSize(request.size),
-        duration: `${request.seconds}s`,
-        generate_audio: false,
-        resolution: "720p"
-      },
+      input: usesFirstLastEndpoint
+        ? {
+            prompt: request.prompt,
+            first_frame_url: firstFrameDataUri,
+            last_frame_url: lastFrameDataUri,
+            aspect_ratio: getAspectRatioForSize(request.size),
+            duration: `${request.seconds}s`,
+            generate_audio: false,
+            resolution: "720p"
+          }
+        : {
+            prompt: request.prompt,
+            image_url: firstFrameDataUri,
+            aspect_ratio: getAspectRatioForSize(request.size),
+            duration: `${request.seconds}s`,
+            generate_audio: false,
+            resolution: "720p"
+          },
       logs: true
     })) as FalSubscribeResponse;
 

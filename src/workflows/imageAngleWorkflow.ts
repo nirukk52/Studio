@@ -38,7 +38,7 @@ const {
   /**
    * Why this exists:
    * It defines the workflow-safe activity contract for side-view apparel output
-   * used in roll-style camera motion sequences.
+   * used in premium top-shoulder camera motion sequences.
    */
   generateSideViewImage: (
     input: GenerateAngleImageInput
@@ -75,7 +75,7 @@ export async function imageAngleWorkflow(
     }),
     generateSideViewImage({
       ...input,
-      outputFileName: "side-view-roll.png"
+      outputFileName: "side-view-top-shoulder.png"
     })
   ]);
 

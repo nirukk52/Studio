@@ -6,6 +6,7 @@
 export interface GenerateVideoRequest {
   prompt: string;
   sourceImagePath: string;
+  endFrameImagePath?: string;
   outputVideoPath: string;
   seconds: "4" | "8" | "12";
   size: "720x1280" | "1280x720" | "1024x1792" | "1792x1024";

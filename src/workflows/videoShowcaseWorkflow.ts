@@ -1,19 +1,25 @@
 import { proxyActivities } from "@temporalio/workflow";
 import type {
-  GenerateShowcaseImagesResult,
+  BuildShowcaseVideosInput,
   RenderShowcaseVideoInput,
   ShowcaseVideoResult,
   ShowcaseVideosResult
 } from "../shared/types.js";
 import { buildShowcaseVideoInputs } from "../shared/showcaseShots.js";
 
-const { renderShowcaseVideo } = proxyActivities<{
+const { renderShowcaseVideo, extractApparelContextFromImage } = proxyActivities<{
   /**
    * Why this exists:
    * It defines the reusable per-shot video rendering activity so the workflow
    * can fan out all shot generations in parallel.
    */
   renderShowcaseVideo: (input: RenderShowcaseVideoInput) => Promise<ShowcaseVideoResult>;
+  /**
+   * Why this exists:
+   * It extracts one apparel descriptor from the base image so all five video
+   * prompts can share consistent garment language in a single workflow run.
+   */
+  extractApparelContextFromImage: (inputImagePath: string) => Promise<string>;
 }>({
   startToCloseTimeout: "10 minutes",
   retry: {
@@ -25,15 +31,24 @@ const { renderShowcaseVideo } = proxyActivities<{
 
 /**
  * Why this exists:
- * It orchestrates generation of five apparel showcase videos using the output
- * from imageAngleWorkflow as direct input.
+ * It orchestrates generation of five apparel showcase videos using both
+ * generated source-angle images and generated per-shot end frames.
  */
 export async function videoShowcaseWorkflow(
-  input: GenerateShowcaseImagesResult
+  input: BuildShowcaseVideosInput
 ): Promise<ShowcaseVideosResult> {
-  const normalizedOutputDir = input.input.outputDir.replace(/\/+$/, "");
+  const normalizedOutputDir = input.images.input.outputDir.replace(/\/+$/, "");
   const outputDir = `${normalizedOutputDir}/videos`;
-  const shotInputs = buildShowcaseVideoInputs(input, outputDir);
+  const apparelContextFromInput = await extractApparelContextFromImage(
+    input.images.input.inputImagePath
+  );
+  const shotInputs = buildShowcaseVideoInputs(
+    {
+      ...input,
+      apparelContextFromInput
+    },
+    outputDir
+  );
   const videos = await Promise.all(shotInputs.map((shotInput) => renderShowcaseVideo(shotInput)));
-  return { input: input.input, videos };
+  return { input: input.images.input, videos };
 }

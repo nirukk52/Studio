@@ -10,10 +10,10 @@ import type { VideoGenerationProvider } from "./videoGenerationProvider.js";
 import { VeoVideoProvider } from "./veoVideoProvider.js";
 
 const DEFAULT_SORA_MODEL = "sora-2";
-const DEFAULT_SORA_SIZE = "720x1280";
 const DEFAULT_VEO_MODEL = "veo-3.1-generate-preview";
-const DEFAULT_FAL_MODEL = "fal-ai/veo3/fast/image-to-video";
+const DEFAULT_FAL_MODEL = "fal-ai/veo3.1/fast/first-last-frame-to-video";
 const DEFAULT_VIDEO_PROVIDER = "fal";
+const ENFORCED_VIDEO_SIZE = "720x1280";
 const COMMON_GUARDRAILS = [
   "Strict guardrails:",
   "Only camera moves; mannequin, outfit, draping, folds, embroidery, jewelry, turban, stand, and background remain unchanged.",
@@ -46,17 +46,24 @@ async function renderSingleShot(
   size: "720x1280" | "1280x720" | "1024x1792" | "1792x1024"
 ): Promise<ShowcaseVideoResult> {
   const sourceImagePath = path.resolve(input.sourceImagePath);
+  const baseImagePath = path.resolve(input.baseImagePath);
+  const endFrameImagePath = path.resolve(input.endFrameImagePath);
   const outputDir = path.resolve(input.outputDir);
   await mkdir(outputDir, { recursive: true });
   const outputVideoPath = path.join(outputDir, input.outputFileName);
   await assertFileExists(sourceImagePath);
+  await assertFileExists(baseImagePath);
+  await assertFileExists(endFrameImagePath);
   await provider.generateVideo({
     prompt: [
       input.prompt,
+      "Source image is the start frame. Keep room geometry faithful to the original base input image context at all times.",
+      "Target endpoint should visually settle on the provided end-frame composition.",
       "Render a silent clip with no soundtrack, narration, ambient audio, or sound effects.",
       COMMON_GUARDRAILS
     ].join(" "),
     sourceImagePath,
+    endFrameImagePath,
     outputVideoPath,
     seconds: "4",
     size
@@ -65,6 +72,8 @@ async function renderSingleShot(
   return {
     shotName: input.shotName,
     sourceImagePath,
+    baseImagePath,
+    endFrameImagePath,
     outputVideoPath
   };
 }
@@ -79,10 +88,6 @@ export async function renderShowcaseVideo(
 ): Promise<ShowcaseVideoResult> {
   const providerName = (process.env.VIDEO_PROVIDER ?? DEFAULT_VIDEO_PROVIDER).toLowerCase();
   const soraModel = process.env.SORA_MODEL ?? DEFAULT_SORA_MODEL;
-  const sizeCandidate = process.env.SORA_SIZE ?? DEFAULT_SORA_SIZE;
-  const size = ["720x1280", "1280x720", "1024x1792", "1792x1024"].includes(sizeCandidate)
-    ? (sizeCandidate as "720x1280" | "1280x720" | "1024x1792" | "1792x1024")
-    : DEFAULT_SORA_SIZE;
   let provider: VideoGenerationProvider;
   if (providerName === "fal") {
     const apiKey = process.env.FAL_KEY;
@@ -105,5 +110,5 @@ export async function renderShowcaseVideo(
   } else {
     throw new Error(`Unsupported VIDEO_PROVIDER: ${providerName}. Use "fal", "sora", or "veo".`);
   }
-  return renderSingleShot(provider, input, size);
+  return renderSingleShot(provider, input, ENFORCED_VIDEO_SIZE);
 }

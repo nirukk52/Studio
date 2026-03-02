@@ -55,12 +55,69 @@ export interface GenerateShowcaseImagesResult {
 
 /**
  * Why this exists:
+ * It standardizes canonical shot identifiers so image, end-frame, and video
+ * stages can stay aligned without fragile string literals.
+ */
+export type ShowcaseShotName =
+  | "sweeping-arc"
+  | "texture-parallax"
+  | "vertical-track"
+  | "texture-parallax-top-shoulder"
+  | "grand-finale-hero-center";
+
+/**
+ * Why this exists:
+ * It captures one generated end-frame image tied to a specific shot.
+ */
+export interface ShowcaseEndFrameResult {
+  shotName: ShowcaseShotName;
+  endFrameImagePath: string;
+}
+
+/**
+ * Why this exists:
+ * It carries all shot end-frame outputs generated in parallel before rendering
+ * so providers can be guided toward a deterministic visual endpoint.
+ */
+export interface GenerateShowcaseEndFramesResult {
+  input: GenerateAngleImageInput;
+  endFrames: ShowcaseEndFrameResult[];
+}
+
+/**
+ * Why this exists:
+ * It captures the full image + end-frame state consumed by video orchestration.
+ */
+export interface BuildShowcaseVideosInput {
+  images: GenerateShowcaseImagesResult;
+  endFrames: GenerateShowcaseEndFramesResult;
+  apparelContextFromInput?: string;
+  promptConfig?: {
+    shopAdditionalContext?: string;
+    baseRoomContext?: string;
+    enableApparelContext?: boolean;
+    apparelContext?: string;
+    cinematographyContext?: string;
+  };
+  customShotPlan?: {
+    shotName: string;
+    sourceImagePath: string;
+    endFrameImagePath: string;
+    outputFileName: string;
+    shotPrompt: string;
+  }[];
+}
+
+/**
+ * Why this exists:
  * It standardizes one rendered camera-move video entry so callers can map
  * output files to specific showcase shot styles.
  */
 export interface ShowcaseVideoResult {
   shotName: string;
   sourceImagePath: string;
+  baseImagePath: string;
+  endFrameImagePath: string;
   outputVideoPath: string;
 }
 
@@ -82,6 +139,8 @@ export interface ShowcaseVideosResult {
 export interface RenderShowcaseVideoInput {
   shotName: string;
   sourceImagePath: string;
+  baseImagePath: string;
+  endFrameImagePath: string;
   outputFileName: string;
   prompt: string;
   outputDir: string;

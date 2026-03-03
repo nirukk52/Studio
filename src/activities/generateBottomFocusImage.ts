@@ -18,6 +18,7 @@ const BOTTOM_FOCUS_PROMPT = [
   "Identity lock: keep exactly the same mannequin stand, outfit, jewelry, turban, embroidery, colors, and lighting.",
   "Background lock: keep the same carved wooden door/panels and the same floor design/material.",
   "You may use content-aware fill only where reframing reveals missing side store regions, keeping the same shop style.",
+  "Fabric realism lock: maintain gravity-led cloth fall with soft waviness and realistic crease clusters in the emphasized center garment region.",
   "No text, no style transfer, no extra objects, no identity changes."
 ].join(" ");
 

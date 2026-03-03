@@ -2,6 +2,7 @@ import { Client, Connection } from "@temporalio/client";
 import path from "node:path";
 import { imageAngleWorkflow } from "./workflows/imageAngleWorkflow.js";
 import { showcaseEndFrameWorkflow } from "./workflows/showcaseEndFrameWorkflow.js";
+import { resolveNextVersionOutputDir } from "./utils/versionedOutputPath.js";
 import { videoShowcaseWorkflow } from "./workflows/videoShowcaseWorkflow.js";
 
 /**
@@ -10,6 +11,9 @@ import { videoShowcaseWorkflow } from "./workflows/videoShowcaseWorkflow.js";
  * sequence to produce five premium showcase videos in one user-facing command.
  */
 async function runVideoShowcaseWorkflow(): Promise<void> {
+  const inputImagePath = path.resolve(process.env.INPUT_IMAGE_PATH ?? "./base_input_image.PNG");
+  const outputsRoot = path.resolve(process.env.OUTPUT_DIR ?? "./outputs");
+  const versionedOutputDir = await resolveNextVersionOutputDir(outputsRoot, inputImagePath);
   const connection = await Connection.connect({
     address: process.env.TEMPORAL_ADDRESS ?? "localhost:7233"
   });
@@ -23,10 +27,8 @@ async function runVideoShowcaseWorkflow(): Promise<void> {
     workflowId: `image-angle-for-videos-${Date.now()}`,
     args: [
       {
-        inputImagePath: path.resolve(
-          process.env.INPUT_IMAGE_PATH ?? "./base_input_image.PNG"
-        ),
-        outputDir: path.resolve(process.env.OUTPUT_DIR ?? "./outputs"),
+        inputImagePath,
+        outputDir: versionedOutputDir,
         outputFileName: process.env.OUTPUT_FILE_NAME ?? "four-oclock-view.png",
         model: process.env.GEMINI_MODEL ?? "gemini-3-pro-image-preview"
       }
@@ -56,7 +58,7 @@ async function runVideoShowcaseWorkflow(): Promise<void> {
     ]
   });
 
-  console.log("Generated showcase videos:");
+  console.log(`Generated showcase videos in: ${versionedOutputDir}`);
   for (const video of videoResult.videos) {
     console.log(`- ${video.shotName}: ${video.outputVideoPath}`);
   }

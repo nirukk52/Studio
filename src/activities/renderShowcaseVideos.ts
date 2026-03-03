@@ -17,7 +17,8 @@ const ENFORCED_VIDEO_SIZE = "720x1280";
 const COMMON_GUARDRAILS = [
   "Strict guardrails:",
   "Only camera moves; mannequin, outfit, draping, folds, embroidery, jewelry, turban, stand, and background remain unchanged.",
-  "No morphing, no garment flutter, no object deformation, no subject motion, no lighting flicker.",
+  "No morphing, no non-physical garment flutter, no object deformation, no subject motion, no lighting flicker.",
+  "Preserve cloth realism with subtle gravity-led fall, soft waviness, and natural crease continuity consistent with the extracted cloth type.",
   "No text, logos, overlays, titles, captions, watermarks, or UI.",
   "No cuts or scene transitions.",
   "Hyper-realistic texture and stitch fidelity throughout the clip."

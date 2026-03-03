@@ -12,6 +12,7 @@ const FOUR_OCLOCK_PROMPT = [
   "but the filled store content must remain consistent with the same shop interior style and shelving logic.",
   "Only move the camera to a clear 4 o'clock viewpoint from frontal.",
   "4 o'clock geometry: reveal more of subject right side; right store side appears nearer/wider, left recedes naturally.",
+  "Fabric realism lock: keep natural cloth fall, subtle waviness, and physically plausible crease continuity; do not over-straighten drape lines.",
   "No text, no style transfer, no extra objects, no identity changes."
 ].join(" ");
 

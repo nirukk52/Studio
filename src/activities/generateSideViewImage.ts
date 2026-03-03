@@ -19,6 +19,7 @@ const SIDE_VIEW_PROMPT = [
   "Identity lock: keep exactly the same mannequin stand, outfit, jewelry, turban, embroidery, colors, and lighting.",
   "Background lock: keep the same carved wooden door/panels and the same floor design/material.",
   "You may use content-aware fill only where side reframing reveals missing store regions, keeping the same shop style.",
+  "Fabric realism lock: preserve natural side-fall drape, subtle waviness, and physically plausible fold pressure around shoulder-to-waist contours.",
   "Use one single continuous frame with one subject only. No collage, overlays, logo, or text."
 ].join(" ");
 

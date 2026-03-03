@@ -9,6 +9,7 @@ const END_FRAME_PROMPT_PREFIX = [
   "Create a strict 9:16 photoreal ending frame from the provided shot reference image.",
   "Identity lock: keep exactly the same mannequin stand, outfit, jewelry, turban, embroidery, colors, and lighting.",
   "Background lock: keep the same carved wooden door/panels and same floor character.",
+  "Fabric realism lock: preserve natural drape, subtle waviness, and physically plausible crease fall consistent with the garment cloth type.",
   "No text, no style transfer, no extra objects, no identity changes."
 ].join(" ");
 

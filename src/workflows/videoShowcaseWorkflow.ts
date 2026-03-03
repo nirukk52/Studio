@@ -1,10 +1,12 @@
 import { proxyActivities } from "@temporalio/workflow";
 import type {
+  ApparelContextDescriptor,
   BuildShowcaseVideosInput,
   RenderShowcaseVideoInput,
   ShowcaseVideoResult,
   ShowcaseVideosResult
 } from "../shared/types.js";
+import type { ExtractApparelContextInput } from "../activities/extractApparelContextFromImage.js";
 import { buildShowcaseVideoInputs } from "../shared/showcaseShots.js";
 
 const { renderShowcaseVideo, extractApparelContextFromImage } = proxyActivities<{
@@ -19,7 +21,9 @@ const { renderShowcaseVideo, extractApparelContextFromImage } = proxyActivities<
    * It extracts one apparel descriptor from the base image so all five video
    * prompts can share consistent garment language in a single workflow run.
    */
-  extractApparelContextFromImage: (inputImagePath: string) => Promise<string>;
+  extractApparelContextFromImage: (
+    input: ExtractApparelContextInput
+  ) => Promise<ApparelContextDescriptor>;
 }>({
   startToCloseTimeout: "10 minutes",
   retry: {
@@ -39,9 +43,10 @@ export async function videoShowcaseWorkflow(
 ): Promise<ShowcaseVideosResult> {
   const normalizedOutputDir = input.images.input.outputDir.replace(/\/+$/, "");
   const outputDir = `${normalizedOutputDir}/videos`;
-  const apparelContextFromInput = await extractApparelContextFromImage(
-    input.images.input.inputImagePath
-  );
+  const apparelContextFromInput = await extractApparelContextFromImage({
+    inputImagePath: input.images.input.inputImagePath,
+    outputDir: input.images.input.outputDir
+  });
   const shotInputs = buildShowcaseVideoInputs(
     {
       ...input,

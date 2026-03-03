@@ -1,4 +1,5 @@
 import type {
+  ApparelContextDescriptor,
   BuildShowcaseVideosInput,
   RenderShowcaseVideoInput,
   ShowcaseImageKey,
@@ -21,7 +22,8 @@ const DEFAULT_BASE_ROOM_CONTEXT =
 const DEFAULT_APPAREL_CONTEXT = [
   "Apparel context lock:",
   "Preserve sherwani silhouette, embroidery geometry, stitch density, trim edges, folds, drape behavior, jewelry, and mannequin styling exactly.",
-  "Prioritize tactile textile fidelity with premium wedding-fashion realism."
+  "Prioritize tactile textile fidelity with premium wedding-fashion realism.",
+  "Fabric realism rule: avoid unnaturally straight cloth planes; preserve subtle waviness, gravity-led fall lines, and natural physical creasing."
 ].join(" ");
 
 const COMMON_CINEMATOGRAPHY_CONTEXT = [
@@ -40,7 +42,7 @@ const COMMON_CINEMATOGRAPHY_CONTEXT = [
  */
 function buildPromptConfigState(
   input: BuildShowcaseVideosInput,
-  extractedApparelContext?: string
+  extractedApparelContext?: ApparelContextDescriptor
 ): string {
   const cinematographyContext =
     input.promptConfig?.cinematographyContext ?? COMMON_CINEMATOGRAPHY_CONTEXT;
@@ -52,8 +54,16 @@ function buildPromptConfigState(
   const apparelContextEnabled = input.promptConfig?.enableApparelContext ?? true;
   if (apparelContextEnabled) {
     sections.push(input.promptConfig?.apparelContext ?? DEFAULT_APPAREL_CONTEXT);
-    if (extractedApparelContext && extractedApparelContext.trim().length > 0) {
-      sections.push(`Auto-extracted apparel descriptor from base image: ${extractedApparelContext}`);
+    if (extractedApparelContext) {
+      sections.push(
+        [
+          `Auto-extracted cloth type: ${extractedApparelContext.clothType}.`,
+          `Auto-extracted texture notes: ${extractedApparelContext.textureNotes}.`,
+          `Auto-extracted drape behavior: ${extractedApparelContext.drapeBehavior}.`,
+          `Auto-extracted crease behavior: ${extractedApparelContext.creaseBehavior}.`,
+          `Prompt context: ${extractedApparelContext.promptContext}`
+        ].join(" ")
+      );
     }
   }
   return sections.join(" ");

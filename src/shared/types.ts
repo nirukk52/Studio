@@ -86,12 +86,25 @@ export interface GenerateShowcaseEndFramesResult {
 
 /**
  * Why this exists:
+ * It carries structured fabric-behavior descriptors extracted from the base
+ * image so all prompts can respect cloth type, fall, and crease realism.
+ */
+export interface ApparelContextDescriptor {
+  clothType: string;
+  textureNotes: string;
+  drapeBehavior: string;
+  creaseBehavior: string;
+  promptContext: string;
+}
+
+/**
+ * Why this exists:
  * It captures the full image + end-frame state consumed by video orchestration.
  */
 export interface BuildShowcaseVideosInput {
   images: GenerateShowcaseImagesResult;
   endFrames: GenerateShowcaseEndFramesResult;
-  apparelContextFromInput?: string;
+  apparelContextFromInput?: ApparelContextDescriptor;
   promptConfig?: {
     shopAdditionalContext?: string;
     baseRoomContext?: string;
